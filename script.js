@@ -1,4 +1,8 @@
-// ================= CONFIGURACIÓN Y USUARIOS =================
+// ================= CONFIGURACIÓN DE SUPABASE Y USUARIOS =================
+const SUPABASE_URL = "https://nahwuotzqxfhxbkoufvo.supabase.co";
+const SUPABASE_KEY = "sb_publishable_r6L1GXkQvb8eRgxaN_OzSA_15zrOnaa";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
 const USUARIOS = {
     admin: { password: "1234", rol: "admin", nombre: "Administrador" },
     empleado: { password: "1234", rol: "empleado", nombre: "Empleado 1" }
@@ -10,11 +14,9 @@ const PRODUCTOS = [
     { key: "camisas", nombre: "Camisas" }
 ];
 
-const STORAGE_KEY = "gestion_prendas_datos_v1";
-
 let usuarioActual = null;
 
-// ================= UTILIDADES DE FECHA Y STORAGE =================
+// ================= UTILIDADES DE FECHA Y VALIDACIÓN =================
 function getFechaHoy() {
     const hoy = new Date();
     const anio = hoy.getFullYear();
@@ -27,29 +29,13 @@ function getHoraActual() {
     return new Date().toLocaleTimeString("es-BO", { hour12: false });
 }
 
-function obtenerDatos() {
-    const guardado = localStorage.getItem(STORAGE_KEY);
-    if (guardado) {
-        return JSON.parse(guardado);
-    }
-    return {
-        adminRegistros: [],      // Datos exclusivos del administrador
-        empleadoAsistencias: {}, // Control de entrada/salida por día y usuario
-        empleadoReportes: []     // Reportes independientes del empleado
-    };
-}
-
-function guardarDatos(datos) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(datos));
-}
-
 function leerEntero(id) {
     const val = parseInt(document.getElementById(id).value, 10);
     return isNaN(val) || val < 0 ? 0 : val;
 }
 
 // ================= INICIO Y CIERRE DE SESIÓN =================
-document.getElementById("formLogin").addEventListener("submit", (e) => {
+document.getElementById("formLogin").addEventListener("submit", async (e) => {
     e.preventDefault();
     const userInput = document.getElementById("usuario").value.trim().toLowerCase();
     const passInput = document.getElementById("password").value;
@@ -58,7 +44,7 @@ document.getElementById("formLogin").addEventListener("submit", (e) => {
     if (USUARIOS[userInput] && USUARIOS[userInput].password === passInput) {
         usuarioActual = { username: userInput, ...USUARIOS[userInput] };
         errorEl.textContent = "";
-        mostrarAplicacion();
+        await mostrarAplicacion();
     } else {
         errorEl.textContent = "Usuario o contraseña incorrectos.";
     }
@@ -71,7 +57,7 @@ document.getElementById("btnCerrarSesion").addEventListener("click", () => {
     document.getElementById("loginSection").classList.remove("oculto");
 });
 
-function mostrarAplicacion() {
+async function mostrarAplicacion() {
     document.getElementById("loginSection").classList.add("oculto");
     document.getElementById("appSection").classList.remove("oculto");
     document.getElementById("fechaActual").textContent = `Fecha: ${getFechaHoy()}`;
@@ -84,17 +70,17 @@ function mostrarAplicacion() {
         document.getElementById("tituloPanel").textContent = "Panel de Administrador";
         adminSec.classList.remove("oculto");
         empSec.classList.add("oculto");
-        renderizarPanelAdmin();
+        await renderizarPanelAdmin();
     } else {
         document.getElementById("tituloPanel").textContent = "Panel de Empleado";
         empSec.classList.remove("oculto");
         adminSec.classList.add("oculto");
-        renderizarPanelEmpleado();
+        await renderizarPanelEmpleado();
     }
 }
 
 // ================= LÓGICA DEL ADMINISTRADOR =================
-document.getElementById("formAdmin").addEventListener("submit", (e) => {
+document.getElementById("formAdmin").addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!usuarioActual || usuarioActual.rol !== "admin") return;
 
@@ -118,23 +104,51 @@ document.getElementById("formAdmin").addEventListener("submit", (e) => {
         return;
     }
 
-    const datos = obtenerDatos();
-    datos.adminRegistros.push({
-        fecha: getFechaHoy(),
-        hora: getHoraActual(),
-        productos: productosRegistrados
-    });
-    guardarDatos(datos);
+    const btnSubmit = e.target.querySelector('button[type="submit"]');
+    btnSubmit.disabled = true;
+
+    const { error } = await db
+        .from("admin_registros")
+        .insert([{
+            fecha: getFechaHoy(),
+            hora: getHoraActual(),
+            productos: productosRegistrados
+        }]);
+
+    btnSubmit.disabled = false;
+
+    if (error) {
+        alert("Error al guardar en Supabase: " + error.message);
+        return;
+    }
 
     document.getElementById("formAdmin").reset();
-    document.getElementById("msgAdmin").textContent = "Registro guardado correctamente.";
+    document.getElementById("msgAdmin").textContent = "Registro guardado en la nube correctamente.";
     setTimeout(() => { document.getElementById("msgAdmin").textContent = ""; }, 3000);
 
-    renderizarPanelAdmin();
+    await renderizarPanelAdmin();
 });
 
-function renderizarPanelAdmin() {
-    const datos = obtenerDatos();
+async function renderizarPanelAdmin() {
+    const tbodyTotales = document.getElementById("tablaTotalesAdmin");
+    const tbodyAsistencia = document.getElementById("tablaAsistenciaAdmin");
+    const tbodyReportes = document.getElementById("tablaReportesEmpleadosAdmin");
+
+    tbodyTotales.innerHTML = `<tr><td colspan="6">Cargando datos...</td></tr>`;
+    tbodyAsistencia.innerHTML = `<tr><td colspan="5">Cargando datos...</td></tr>`;
+    tbodyReportes.innerHTML = `<tr><td colspan="7">Cargando datos...</td></tr>`;
+
+    const [resAdmin, resAsistencias, resReportes] = await Promise.all([
+        db.from("admin_registros").select("*"),
+        db.from("empleado_asistencias").select("*").order("created_at", { ascending: false }),
+        db.from("empleado_reportes").select("*").order("created_at", { ascending: false })
+    ]);
+
+    if (resAdmin.error || resAsistencias.error || resReportes.error) {
+        const msg = (resAdmin.error || resAsistencias.error || resReportes.error).message;
+        alert("Error al cargar datos de Supabase: " + msg);
+        return;
+    }
 
     // 1. Totales acumulados exclusivos del Admin
     const totales = {
@@ -143,17 +157,18 @@ function renderizarPanelAdmin() {
         camisas: { llegaron: 0, listas: 0, defectuosas: 0, sucias: 0, faltan: 0 }
     };
 
-    datos.adminRegistros.forEach((reg) => {
+    resAdmin.data.forEach((reg) => {
         PRODUCTOS.forEach(({ key }) => {
-            totales[key].llegaron += reg.productos[key].llegaron;
-            totales[key].listas += reg.productos[key].listas;
-            totales[key].defectuosas += reg.productos[key].defectuosas;
-            totales[key].sucias += reg.productos[key].sucias;
-            totales[key].faltan += reg.productos[key].faltan;
+            const p = reg.productos?.[key];
+            if (!p) return;
+            totales[key].llegaron += Number(p.llegaron) || 0;
+            totales[key].listas += Number(p.listas) || 0;
+            totales[key].defectuosas += Number(p.defectuosas) || 0;
+            totales[key].sucias += Number(p.sucias) || 0;
+            totales[key].faltan += Number(p.faltan) || 0;
         });
     });
 
-    const tbodyTotales = document.getElementById("tablaTotalesAdmin");
     tbodyTotales.innerHTML = PRODUCTOS.map(({ key, nombre }) => `
         <tr>
             <td><strong>${nombre}</strong></td>
@@ -166,9 +181,7 @@ function renderizarPanelAdmin() {
     `).join("");
 
     // 2. Asistencias de empleados
-    const tbodyAsistencia = document.getElementById("tablaAsistenciaAdmin");
-    const asistencias = Object.values(datos.empleadoAsistencias).reverse();
-
+    const asistencias = resAsistencias.data;
     if (asistencias.length === 0) {
         tbodyAsistencia.innerHTML = `<tr><td colspan="5">Aún no hay asistencias registradas.</td></tr>`;
     } else {
@@ -177,21 +190,22 @@ function renderizarPanelAdmin() {
                 <td>${a.fecha}</td>
                 <td>${a.nombre}</td>
                 <td>${a.entrada || "-"}</td>
-                <td>${a.reporteCompletado ? "Completado" : "Pendiente"}</td>
+                <td>${a.reporte_completado ? "Completado" : "Pendiente"}</td>
                 <td>${a.salida || "En turno"}</td>
             </tr>
         `).join("");
     }
 
     // 3. Reportes independientes de empleados
-    const tbodyReportes = document.getElementById("tablaReportesEmpleadosAdmin");
-    if (datos.empleadoReportes.length === 0) {
+    const reportes = resReportes.data;
+    if (reportes.length === 0) {
         tbodyReportes.innerHTML = `<tr><td colspan="7">Aún no hay reportes enviados por empleados.</td></tr>`;
     } else {
         let filas = "";
-        [...datos.empleadoReportes].reverse().forEach((rep) => {
+        reportes.forEach((rep) => {
             PRODUCTOS.forEach(({ key, nombre }) => {
-                const p = rep.productos[key];
+                const p = rep.productos?.[key];
+                if (!p) return;
                 filas += `
                     <tr>
                         <td>${rep.fecha} ${rep.hora}</td>
@@ -210,44 +224,59 @@ function renderizarPanelAdmin() {
 }
 
 // ================= LÓGICA DEL EMPLEADO =================
-function obtenerClaveAsistenciaHoy() {
-    return `${getFechaHoy()}_${usuarioActual.username}`;
+async function obtenerAsistenciaHoy() {
+    const { data, error } = await db
+        .from("empleado_asistencias")
+        .select("*")
+        .eq("fecha", getFechaHoy())
+        .eq("usuario", usuarioActual.username)
+        .maybeSingle();
+
+    if (error) {
+        alert("Error al consultar asistencia: " + error.message);
+        return null;
+    }
+    return data;
 }
 
-function renderizarPanelEmpleado() {
-    const datos = obtenerDatos();
-    const clave = obtenerClaveAsistenciaHoy();
-    const asistencia = datos.empleadoAsistencias[clave] || null;
-
+async function renderizarPanelEmpleado() {
     const btnEntrada = document.getElementById("btnEntrada");
     const btnSalida = document.getElementById("btnSalida");
     const estadoBox = document.getElementById("estadoJornada");
     const btnGuardarReporte = document.getElementById("btnGuardarReporteEmp");
     const inputsEmp = document.querySelectorAll("#formEmpleado input");
+    const tbody = document.getElementById("tablaMiHistorialEmp");
+
+    estadoBox.textContent = "Consultando estado de tu jornada...";
+    tbody.innerHTML = `<tr><td colspan="6">Cargando reportes...</td></tr>`;
+
+    const [asistencia, resReportes] = await Promise.all([
+        obtenerAsistenciaHoy(),
+        db.from("empleado_reportes")
+            .select("*")
+            .eq("usuario", usuarioActual.username)
+            .order("created_at", { ascending: false })
+    ]);
 
     if (!asistencia) {
-        // Aún no marca entrada hoy
         estadoBox.textContent = "Aún no has marcado tu entrada hoy. Haz clic en 'Marcar Entrada' para iniciar tu jornada.";
         btnEntrada.disabled = false;
         btnSalida.disabled = true;
         btnGuardarReporte.disabled = true;
         inputsEmp.forEach((inp) => inp.disabled = true);
-    } else if (asistencia.entrada && !asistencia.reporteCompletado) {
-        // Ya marcó entrada (bloqueada por el resto del día), falta el reporte
+    } else if (asistencia.entrada && !asistencia.reporte_completado) {
         estadoBox.textContent = `Entrada marcada a las ${asistencia.entrada}. Antes de marcar tu salida, registra el estado de las prendas.`;
         btnEntrada.disabled = true;
         btnSalida.disabled = true;
         btnGuardarReporte.disabled = false;
         inputsEmp.forEach((inp) => inp.disabled = false);
-    } else if (asistencia.entrada && asistencia.reporteCompletado && !asistencia.salida) {
-        // Reporte listo, habilitada la salida
+    } else if (asistencia.entrada && asistencia.reporte_completado && !asistencia.salida) {
         estadoBox.textContent = `Entrada: ${asistencia.entrada} | Reporte diario guardado. Ya puedes marcar tu salida.`;
         btnEntrada.disabled = true;
         btnSalida.disabled = false;
         btnGuardarReporte.disabled = true;
         inputsEmp.forEach((inp) => inp.disabled = true);
     } else {
-        // Jornada finalizada por hoy
         estadoBox.textContent = `Jornada finalizada hoy. Entrada: ${asistencia.entrada} | Salida: ${asistencia.salida}.`;
         btnEntrada.disabled = true;
         btnSalida.disabled = true;
@@ -255,19 +284,20 @@ function renderizarPanelEmpleado() {
         inputsEmp.forEach((inp) => inp.disabled = true);
     }
 
-    // Historial propio del empleado
-    const tbody = document.getElementById("tablaMiHistorialEmp");
-    const misReportes = datos.empleadoReportes
-        .filter((r) => r.usuario === usuarioActual.username)
-        .reverse();
+    if (resReportes.error) {
+        tbody.innerHTML = `<tr><td colspan="6">Error al cargar historial: ${resReportes.error.message}</td></tr>`;
+        return;
+    }
 
+    const misReportes = resReportes.data;
     if (misReportes.length === 0) {
         tbody.innerHTML = `<tr><td colspan="6">Todavía no has enviado ningún reporte.</td></tr>`;
     } else {
         let filas = "";
         misReportes.forEach((rep) => {
             PRODUCTOS.forEach(({ key, nombre }) => {
-                const p = rep.productos[key];
+                const p = rep.productos?.[key];
+                if (!p) return;
                 filas += `
                     <tr>
                         <td>${rep.fecha} ${rep.hora}</td>
@@ -284,44 +314,49 @@ function renderizarPanelEmpleado() {
     }
 }
 
-// Marcar Entrada (solo 1 vez por día)
-document.getElementById("btnEntrada").addEventListener("click", () => {
-    const datos = obtenerDatos();
-    const clave = obtenerClaveAsistenciaHoy();
+// Marcar Entrada (solo 1 vez por día, reforzado por restricción UNIQUE en Supabase)
+document.getElementById("btnEntrada").addEventListener("click", async () => {
+    const btnEntrada = document.getElementById("btnEntrada");
+    btnEntrada.disabled = true;
 
-    if (datos.empleadoAsistencias[clave]) {
-        alert("Ya marcaste tu entrada el día de hoy.");
-        return;
+    const { error } = await db
+        .from("empleado_asistencias")
+        .insert([{
+            fecha: getFechaHoy(),
+            usuario: usuarioActual.username,
+            nombre: usuarioActual.nombre,
+            entrada: getHoraActual(),
+            reporte_completado: false,
+            salida: null
+        }]);
+
+    if (error) {
+        if (error.code === "23505") {
+            alert("Ya marcaste tu entrada el día de hoy.");
+        } else {
+            alert("Error al marcar entrada: " + error.message);
+        }
     }
 
-    datos.empleadoAsistencias[clave] = {
-        fecha: getFechaHoy(),
-        usuario: usuarioActual.username,
-        nombre: usuarioActual.nombre,
-        entrada: getHoraActual(),
-        reporteCompletado: false,
-        salida: null
-    };
-
-    guardarDatos(datos);
-    renderizarPanelEmpleado();
+    await renderizarPanelEmpleado();
 });
 
 // Guardar reporte diario del empleado (desbloquea el botón de salida)
-document.getElementById("formEmpleado").addEventListener("submit", (e) => {
+document.getElementById("formEmpleado").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const datos = obtenerDatos();
-    const clave = obtenerClaveAsistenciaHoy();
-    const asistencia = datos.empleadoAsistencias[clave];
+    const asistencia = await obtenerAsistenciaHoy();
 
     if (!asistencia || !asistencia.entrada) {
         alert("Primero debes marcar tu entrada.");
         return;
     }
-    if (asistencia.reporteCompletado) {
+    if (asistencia.reporte_completado) {
         alert("Ya registraste tu reporte de prendas hoy.");
         return;
     }
+
+    const btnGuardar = document.getElementById("btnGuardarReporteEmp");
+    btnGuardar.disabled = true;
 
     const productosReporte = {};
     PRODUCTOS.forEach(({ key }) => {
@@ -333,35 +368,47 @@ document.getElementById("formEmpleado").addEventListener("submit", (e) => {
         };
     });
 
-    datos.empleadoReportes.push({
-        fecha: getFechaHoy(),
-        hora: getHoraActual(),
-        usuario: usuarioActual.username,
-        nombre: usuarioActual.nombre,
-        productos: productosReporte
-    });
+    const { error: errReporte } = await db
+        .from("empleado_reportes")
+        .insert([{
+            fecha: getFechaHoy(),
+            hora: getHoraActual(),
+            usuario: usuarioActual.username,
+            nombre: usuarioActual.nombre,
+            productos: productosReporte
+        }]);
 
-    asistencia.reporteCompletado = true;
-    guardarDatos(datos);
+    if (errReporte) {
+        btnGuardar.disabled = false;
+        alert("Error al guardar tu reporte: " + errReporte.message);
+        return;
+    }
+
+    const { error: errAsist } = await db
+        .from("empleado_asistencias")
+        .update({ reporte_completado: true })
+        .eq("id", asistencia.id);
+
+    if (errAsist) {
+        alert("El reporte se guardó, pero hubo un error al actualizar tu asistencia: " + errAsist.message);
+    }
 
     document.getElementById("formEmpleado").reset();
-    document.getElementById("msgEmpleado").textContent = "Reporte guardado. Ahora puedes marcar tu salida.";
+    document.getElementById("msgEmpleado").textContent = "Reporte guardado en la nube. Ahora puedes marcar tu salida.";
     setTimeout(() => { document.getElementById("msgEmpleado").textContent = ""; }, 4000);
 
-    renderizarPanelEmpleado();
+    await renderizarPanelEmpleado();
 });
 
 // Marcar Salida (solo después de entrada + reporte)
-document.getElementById("btnSalida").addEventListener("click", () => {
-    const datos = obtenerDatos();
-    const clave = obtenerClaveAsistenciaHoy();
-    const asistencia = datos.empleadoAsistencias[clave];
+document.getElementById("btnSalida").addEventListener("click", async () => {
+    const asistencia = await obtenerAsistenciaHoy();
 
     if (!asistencia || !asistencia.entrada) {
         alert("Primero debes marcar tu entrada.");
         return;
     }
-    if (!asistencia.reporteCompletado) {
+    if (!asistencia.reporte_completado) {
         alert("Debes registrar las prendas listas, defectuosas, sucias y faltantes antes de marcar tu salida.");
         return;
     }
@@ -370,7 +417,19 @@ document.getElementById("btnSalida").addEventListener("click", () => {
         return;
     }
 
-    asistencia.salida = getHoraActual();
-    guardarDatos(datos);
-    renderizarPanelEmpleado();
+    const btnSalida = document.getElementById("btnSalida");
+    btnSalida.disabled = true;
+
+    const { error } = await db
+        .from("empleado_asistencias")
+        .update({ salida: getHoraActual() })
+        .eq("id", asistencia.id);
+
+    if (error) {
+        btnSalida.disabled = false;
+        alert("Error al marcar salida: " + error.message);
+        return;
+    }
+
+    await renderizarPanelEmpleado();
 });
