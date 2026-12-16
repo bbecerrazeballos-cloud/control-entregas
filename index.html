@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Entregas de Prendas</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <!-- PANTALLA DE INICIO DE SESIÓN -->
+    <section id="loginSection" class="login-container">
+        <div class="card login-card">
+            <h1>Control de Entregas</h1>
+            <p class="subtitulo">Inicia sesión según tu rol</p>
+
+            <form id="formLogin">
+                <div class="campo">
+                    <label for="usuario">Usuario</label>
+                    <input type="text" id="usuario" placeholder="admin o empleado" required>
+                </div>
+                <div class="campo">
+                    <label for="password">Contraseña</label>
+                    <input type="password" id="password" placeholder="1234" required>
+                </div>
+                <button type="submit" class="btn btn-primario btn-full">Ingresar</button>
+                <p id="errorLogin" class="mensaje-error"></p>
+            </form>
+
+            <div class="info-demo">
+                <strong>Accesos de prueba:</strong><br>
+                Admin: <code>admin</code> / <code>1234</code><br>
+                Empleado: <code>empleado</code> / <code>1234</code>
+            </div>
+        </div>
+    </section>
+
+    <!-- APLICACIÓN PRINCIPAL -->
+    <div id="appSection" class="oculto">
+        <header class="topbar">
+            <div>
+                <h2 id="tituloPanel">Panel</h2>
+                <span id="fechaActual" class="badge"></span>
+            </div>
+            <div class="topbar-derecha">
+                <span id="infoUsuario"></span>
+                <button id="btnCerrarSesion" class="btn btn-secundario">Cerrar sesión</button>
+            </div>
+        </header>
+
+        <main class="contenedor">
+
+            <!-- ================= PANEL ADMINISTRADOR ================= -->
+            <section id="adminSection" class="oculto">
+                <div class="card">
+                    <h3>Registro de Entregas (Administrador)</h3>
+                    <p class="subtitulo">Estos datos son propios del administrador e independientes de los registros de empleados.</p>
+
+                    <form id="formAdmin">
+                        <div class="tabla-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Artículo</th>
+                                        <th>Llegaron</th>
+                                        <th>Listas</th>
+                                        <th>Defectuosas</th>
+                                        <th>Sucias</th>
+                                        <th>Faltan</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td><strong>Camisolas</strong></td>
+                                        <td><input type="number" min="0" value="0" id="admin-camisolas-llegaron"></td>
+                                        <td><input type="number" min="0" value="0" id="admin-camisolas-listas"></td>
+                                        <td><input type="number" min="0" value="0" id="admin-camisolas-defectuosas"></td>
+                                        <td><input type="number" min="0" value="0" id="admin-camisolas-sucias"></td>
+                                        <td><input type="number" min="0" value="0" id="admin-camisolas-faltan"></td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Pantalones</strong></td>
+                                        <td><input type="number" min="0" value="0" id="admin-pantalones-llegaron"></td>
+                                        <td><input type="number" min="0" value="0" id="admin-pantalones-listas"></td>
+                                        <td><input type="number" min="0" value="0" id="admin-pantalones-defectuosas"></td>
+                                        <td><input type="number" min="0" value="0" id="admin-pantalones-sucias"></td>
+                                        <td><input type="number" min="0" value="0" id="admin-pantalones-faltan"></td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Camisas</strong></td>
+                                        <td><input type="number" min="0" value="0" id="admin-camisas-llegaron"></td>
+                                        <td><input type="number" min="0" value="0" id="admin-camisas-listas"></td>
+                                        <td><input type="number" min="0" value="0" id="admin-camisas-defectuosas"></td>
+                                        <td><input type="number" min="0" value="0" id="admin-camisas-sucias"></td>
+                                        <td><input type="number" min="0" value="0" id="admin-camisas-faltan"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="acciones-form">
+                            <button type="submit" class="btn btn-primario">Agregar registro del Admin</button>
+                            <span id="msgAdmin" class="mensaje-exito"></span>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="card">
+                    <h3>Totales Acumulados (Solo Administrador)</h3>
+                    <div class="tabla-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Artículo</th>
+                                    <th>Llegaron</th>
+                                    <th>Listas</th>
+                                    <th>Defectuosas</th>
+                                    <th>Sucias</th>
+                                    <th>Faltan</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tablaTotalesAdmin"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>Control de Asistencia de Empleados</h3>
+                    <div class="tabla-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Fecha</th>
+                                    <th>Empleado</th>
+                                    <th>Hora Entrada</th>
+                                    <th>Reporte Prendas</th>
+                                    <th>Hora Salida</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tablaAsistenciaAdmin"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>Reportes de Prendas de Empleados (Datos Independientes)</h3>
+                    <div class="tabla-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Fecha / Hora</th>
+                                    <th>Empleado</th>
+                                    <th>Artículo</th>
+                                    <th>Listas</th>
+                                    <th>Defectuosas</th>
+                                    <th>Sucias</th>
+                                    <th>Faltan</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tablaReportesEmpleadosAdmin"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= PANEL EMPLEADO ================= -->
+            <section id="empleadoSection" class="oculto">
+                <div class="card">
+                    <h3>Control de Jornada Diaria</h3>
+                    <p id="estadoJornada" class="estado-box"></p>
+
+                    <div class="botones-jornada">
+                        <button id="btnEntrada" class="btn btn-exito">Marcar Entrada</button>
+                        <button id="btnSalida" class="btn btn-peligro" disabled>Marcar Salida</button>
+                    </div>
+                </div>
+
+                <div id="cardReporteEmpleado" class="card">
+                    <h3>Registro de Prendas antes de Salir</h3>
+                    <p class="subtitulo">Debes completar y guardar este registro para habilitar tu botón de salida. Estos datos son independientes del administrador.</p>
+
+                    <form id="formEmpleado">
+                        <div class="tabla-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Artículo</th>
+                                        <th>Listas</th>
+                                        <th>Defectuosas</th>
+                                        <th>Sucias</th>
+                                        <th>Faltan</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td><strong>Camisolas</strong></td>
+                                        <td><input type="number" min="0" value="0" id="emp-camisolas-listas" required></td>
+                                        <td><input type="number" min="0" value="0" id="emp-camisolas-defectuosas" required></td>
+                                        <td><input type="number" min="0" value="0" id="emp-camisolas-sucias" required></td>
+                                        <td><input type="number" min="0" value="0" id="emp-camisolas-faltan" required></td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Pantalones</strong></td>
+                                        <td><input type="number" min="0" value="0" id="emp-pantalones-listas" required></td>
+                                        <td><input type="number" min="0" value="0" id="emp-pantalones-defectuosas" required></td>
+                                        <td><input type="number" min="0" value="0" id="emp-pantalones-sucias" required></td>
+                                        <td><input type="number" min="0" value="0" id="emp-pantalones-faltan" required></td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Camisas</strong></td>
+                                        <td><input type="number" min="0" value="0" id="emp-camisas-listas" required></td>
+                                        <td><input type="number" min="0" value="0" id="emp-camisas-defectuosas" required></td>
+                                        <td><input type="number" min="0" value="0" id="emp-camisas-sucias" required></td>
+                                        <td><input type="number" min="0" value="0" id="emp-camisas-faltan" required></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="acciones-form">
+                            <button type="submit" id="btnGuardarReporteEmp" class="btn btn-primario">Guardar mi reporte del día</button>
+                            <span id="msgEmpleado" class="mensaje-exito"></span>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="card">
+                    <h3>Mis Reportes Registrados</h3>
+                    <div class="tabla-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Fecha / Hora</th>
+                                    <th>Artículo</th>
+                                    <th>Listas</th>
+                                    <th>Defectuosas</th>
+                                    <th>Sucias</th>
+                                    <th>Faltan</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tablaMiHistorialEmp"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
