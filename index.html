@@ -8,34 +8,28 @@
 </head>
 <body>
 
-    <!-- PANTALLA DE INICIO DE SESIÓN -->
+    <!-- ===================== INICIO DE SESIÓN ===================== -->
     <section id="loginSection" class="login-container">
         <div class="card login-card">
             <h1>Control de Entregas</h1>
-            <p class="subtitulo">Inicia sesión según tu rol</p>
+            <p class="subtitulo">Inicia sesión con tu correo</p>
 
-            <form id="formLogin">
+            <form id="formLogin" novalidate>
                 <div class="campo">
-                    <label for="usuario">Usuario</label>
-                    <input type="text" id="usuario" placeholder="admin o empleado" required>
+                    <label for="email">Correo</label>
+                    <input type="email" id="email" autocomplete="username" placeholder="tu@correo.com" required>
                 </div>
                 <div class="campo">
                     <label for="password">Contraseña</label>
-                    <input type="password" id="password" placeholder="1234" required>
+                    <input type="password" id="password" autocomplete="current-password" required>
                 </div>
-                <button type="submit" class="btn btn-primario btn-full">Ingresar</button>
-                <p id="errorLogin" class="mensaje-error"></p>
+                <button type="submit" id="btnLogin" class="btn btn-primario btn-full">Ingresar</button>
+                <p id="errorLogin" class="mensaje-error" role="alert"></p>
             </form>
-
-            <div class="info-demo">
-                <strong>Accesos de prueba:</strong><br>
-                Admin: <code>admin</code> / <code>1234</code><br>
-                Empleado: <code>empleado</code> / <code>1234</code>
-            </div>
         </div>
     </section>
 
-    <!-- APLICACIÓN PRINCIPAL -->
+    <!-- ===================== APLICACIÓN ===================== -->
     <div id="appSection" class="oculto">
         <header class="topbar">
             <div>
@@ -44,7 +38,9 @@
             </div>
             <div class="topbar-derecha">
                 <span id="infoUsuario"></span>
-                <button id="btnCerrarSesion" class="btn btn-secundario">Cerrar sesión</button>
+                <button id="btnActualizar" class="btn btn-secundario" type="button" title="Recargar datos manteniendo pestaña y filtros">Actualizar</button>
+                <button id="btnCambiarPass" class="btn btn-secundario" type="button">Contraseña</button>
+                <button id="btnCerrarSesion" class="btn btn-secundario" type="button">Cerrar sesión</button>
             </div>
         </header>
 
@@ -52,112 +48,227 @@
 
             <!-- ================= PANEL ADMINISTRADOR ================= -->
             <section id="adminSection" class="oculto">
-                <div class="card">
-                    <h3>Registro de Entregas (Administrador)</h3>
-                    <p class="subtitulo">Estos datos son propios del administrador e independientes de los registros de empleados.</p>
 
-                    <form id="formAdmin">
+                <div class="card">
+                    <div class="filtros">
+                        <div class="campo">
+                            <label for="fDesde">Desde</label>
+                            <input type="date" id="fDesde">
+                        </div>
+                        <div class="campo">
+                            <label for="fHasta">Hasta</label>
+                            <input type="date" id="fHasta">
+                        </div>
+                        <div class="campo">
+                            <label for="fEmpleado">Empleado</label>
+                            <select id="fEmpleado"><option value="">Todos</option></select>
+                        </div>
+                        <div class="campo">
+                            <label for="fArticulo">Artículo</label>
+                            <select id="fArticulo"><option value="">Todos</option></select>
+                        </div>
+                        <div class="filtros-botones">
+                            <button type="button" id="btnAplicar" class="btn btn-primario">Aplicar</button>
+                            <button type="button" id="btnReset" class="btn btn-claro">Últimos 30 días</button>
+                        </div>
+                    </div>
+                    <p id="avisoLimite" class="aviso oculto"></p>
+                </div>
+
+                <nav class="tabs" id="tabsAdmin" role="tablist">
+                    <button type="button" class="tab activa" data-tab="registro" role="tab">Registrar entrega</button>
+                    <button type="button" class="tab" data-tab="resumen" role="tab">Resumen y conciliación</button>
+                    <button type="button" class="tab" data-tab="asistencia" role="tab">Asistencia</button>
+                    <button type="button" class="tab" data-tab="reportes" role="tab">Registros y reportes</button>
+                    <button type="button" class="tab" data-tab="config" role="tab">Configuración</button>
+                </nav>
+
+                <!-- ---- Registrar entrega ---- -->
+                <div data-panel="registro" class="panel">
+                    <div class="card">
+                        <h3>Registro de Entregas (Administrador)</h3>
+                        <p class="subtitulo">Deja vacío lo que no aplique. La columna "Diferencia" calcula en vivo Llegaron − (Listas + Defectuosas + Sucias + Faltan) y te avisa antes de guardar si hay descuadre.</p>
+                        <form id="formAdmin" novalidate>
+                            <div class="tabla-responsive">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Artículo</th>
+                                            <th>Llegaron</th>
+                                            <th>Listas</th>
+                                            <th>Defectuosas</th>
+                                            <th>Sucias</th>
+                                            <th>Faltan</th>
+                                            <th>Diferencia</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="adminFilas"></tbody>
+                                </table>
+                            </div>
+                            <div class="campo campo-obs">
+                                <label for="adminObs">Observaciones (opcional)</label>
+                                <textarea id="adminObs" rows="2" maxlength="500" placeholder="Ej.: 3 camisas con mancha de aceite"></textarea>
+                            </div>
+                            <div class="acciones-form">
+                                <button type="submit" id="btnGuardarAdmin" class="btn btn-primario">Agregar registro del Admin</button>
+                                <span id="msgAdmin" class="mensaje-exito" role="status"></span>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- ---- Resumen y conciliación ---- -->
+                <div data-panel="resumen" class="panel oculto">
+                    <div id="kpisAdmin" class="kpis-grid"></div>
+
+                    <div class="card">
+                        <h3>Alertas</h3>
+                        <div id="alertasAdmin"></div>
+                    </div>
+
+                    <div class="card">
+                        <h3>Totales acumulados (registros del administrador)</h3>
+                        <p class="subtitulo">Suma de los registros del admin en el rango elegido (sin los anulados). Cada registro es un lote que llegó, por eso sí se pueden sumar. "Diferencia" = Llegaron − (Listas + Defectuosas + Sucias + Faltan).</p>
                         <div class="tabla-responsive">
                             <table>
                                 <thead>
-                                    <tr>
-                                        <th>Artículo</th>
-                                        <th>Llegaron</th>
-                                        <th>Listas</th>
-                                        <th>Defectuosas</th>
-                                        <th>Sucias</th>
-                                        <th>Faltan</th>
-                                    </tr>
+                                    <tr><th>Artículo</th><th>Llegaron</th><th>Listas</th><th>Defectuosas</th><th>Sucias</th><th>Faltan</th><th>Diferencia</th></tr>
                                 </thead>
-                                <tbody>
-                                    <tr>
-                                        <td><strong>Camisolas</strong></td>
-                                        <td><input type="number" min="0" value="0" id="admin-camisolas-llegaron"></td>
-                                        <td><input type="number" min="0" value="0" id="admin-camisolas-listas"></td>
-                                        <td><input type="number" min="0" value="0" id="admin-camisolas-defectuosas"></td>
-                                        <td><input type="number" min="0" value="0" id="admin-camisolas-sucias"></td>
-                                        <td><input type="number" min="0" value="0" id="admin-camisolas-faltan"></td>
-                                    </tr>
-                                    <tr>
-                                        <td><strong>Pantalones</strong></td>
-                                        <td><input type="number" min="0" value="0" id="admin-pantalones-llegaron"></td>
-                                        <td><input type="number" min="0" value="0" id="admin-pantalones-listas"></td>
-                                        <td><input type="number" min="0" value="0" id="admin-pantalones-defectuosas"></td>
-                                        <td><input type="number" min="0" value="0" id="admin-pantalones-sucias"></td>
-                                        <td><input type="number" min="0" value="0" id="admin-pantalones-faltan"></td>
-                                    </tr>
-                                    <tr>
-                                        <td><strong>Camisas</strong></td>
-                                        <td><input type="number" min="0" value="0" id="admin-camisas-llegaron"></td>
-                                        <td><input type="number" min="0" value="0" id="admin-camisas-listas"></td>
-                                        <td><input type="number" min="0" value="0" id="admin-camisas-defectuosas"></td>
-                                        <td><input type="number" min="0" value="0" id="admin-camisas-sucias"></td>
-                                        <td><input type="number" min="0" value="0" id="admin-camisas-faltan"></td>
-                                    </tr>
-                                </tbody>
+                                <tbody id="tablaTotalesAdmin"></tbody>
                             </table>
                         </div>
-                        <div class="acciones-form">
-                            <button type="submit" class="btn btn-primario">Agregar registro del Admin</button>
-                            <span id="msgAdmin" class="mensaje-exito"></span>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-titulo">
+                            <h3>Conciliación por día</h3>
+                            <button type="button" class="btn btn-claro btn-mini" id="btnExpConc">Exportar CSV</button>
                         </div>
-                    </form>
-                </div>
+                        <p class="subtitulo">Compara, por día y artículo, lo que el admin registró como llegado contra lo que los empleados reportaron ese mismo día (Listas + Defectuosas + Sucias + Faltan). Los reportes de empleados no se suman entre días porque son una foto del estado.</p>
+                        <p id="notaConc" class="aviso oculto">Hay un empleado seleccionado en los filtros, pero la conciliación siempre usa a todos los empleados para no mostrar falsos faltantes.</p>
+                        <div class="tabla-responsive">
+                            <table>
+                                <thead>
+                                    <tr><th>Fecha</th><th>Artículo</th><th>Llegaron (admin)</th><th>Listas</th><th>Defectuosas</th><th>Sucias</th><th>Faltan</th><th>Reportado</th><th>Diferencia</th><th>Estado</th></tr>
+                                </thead>
+                                <tbody id="tablaConciliacion"></tbody>
+                            </table>
+                        </div>
+                    </div>
 
-                <div class="card">
-                    <h3>Totales Acumulados (Solo Administrador)</h3>
-                    <div class="tabla-responsive">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Artículo</th>
-                                    <th>Llegaron</th>
-                                    <th>Listas</th>
-                                    <th>Defectuosas</th>
-                                    <th>Sucias</th>
-                                    <th>Faltan</th>
-                                </tr>
-                            </thead>
-                            <tbody id="tablaTotalesAdmin"></tbody>
-                        </table>
+                    <div class="card">
+                        <h3>Defectuosas y faltantes por artículo</h3>
+                        <p class="subtitulo">Según los registros del administrador en el rango elegido.</p>
+                        <div id="graficoBarras"></div>
                     </div>
                 </div>
 
-                <div class="card">
-                    <h3>Control de Asistencia de Empleados</h3>
-                    <div class="tabla-responsive">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Fecha</th>
-                                    <th>Empleado</th>
-                                    <th>Hora Entrada</th>
-                                    <th>Reporte Prendas</th>
-                                    <th>Hora Salida</th>
-                                </tr>
-                            </thead>
-                            <tbody id="tablaAsistenciaAdmin"></tbody>
-                        </table>
+                <!-- ---- Asistencia ---- -->
+                <div data-panel="asistencia" class="panel oculto">
+                    <div class="card">
+                        <div class="card-titulo">
+                            <h3>Control de Asistencia de Empleados</h3>
+                            <button type="button" class="btn btn-claro btn-mini" id="btnExpAsist">Exportar CSV</button>
+                        </div>
+                        <p class="subtitulo">Si un empleado olvidó marcar su salida, usa "Cerrar turno" para regularizar la asistencia (el cambio queda registrado en auditoría).</p>
+                        <div class="tabla-responsive">
+                            <table>
+                                <thead>
+                                    <tr><th>Fecha</th><th>Empleado</th><th>Hora Entrada</th><th>Reporte Prendas</th><th>Hora Salida</th><th>Estado</th><th>Acción</th></tr>
+                                </thead>
+                                <tbody id="tablaAsistenciaAdmin"></tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
 
-                <div class="card">
-                    <h3>Reportes de Prendas de Empleados (Datos Independientes)</h3>
-                    <div class="tabla-responsive">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Fecha / Hora</th>
-                                    <th>Empleado</th>
-                                    <th>Artículo</th>
-                                    <th>Listas</th>
-                                    <th>Defectuosas</th>
-                                    <th>Sucias</th>
-                                    <th>Faltan</th>
-                                </tr>
-                            </thead>
-                            <tbody id="tablaReportesEmpleadosAdmin"></tbody>
-                        </table>
+                <!-- ---- Registros y reportes ---- -->
+                <div data-panel="reportes" class="panel oculto">
+                    <div class="card">
+                        <div class="card-titulo">
+                            <h3>Registros del administrador</h3>
+                            <button type="button" class="btn btn-claro btn-mini" id="btnExpRegistros">Exportar CSV</button>
+                        </div>
+                        <div class="tabla-responsive">
+                            <table>
+                                <thead>
+                                    <tr><th>Fecha / Hora</th><th>Artículo</th><th>Llegaron</th><th>Listas</th><th>Defectuosas</th><th>Sucias</th><th>Faltan</th><th>Observaciones</th><th>Acción</th></tr>
+                                </thead>
+                                <tbody id="tablaRegistrosAdmin"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-titulo">
+                            <h3>Reportes de Prendas de Empleados</h3>
+                            <button type="button" class="btn btn-claro btn-mini" id="btnExpReportes">Exportar CSV</button>
+                        </div>
+                        <div class="tabla-responsive">
+                            <table>
+                                <thead>
+                                    <tr><th>Fecha / Hora</th><th>Empleado</th><th>Artículo</th><th>Listas</th><th>Defectuosas</th><th>Sucias</th><th>Faltan</th><th>Observaciones</th><th>Acción</th></tr>
+                                </thead>
+                                <tbody id="tablaReportesEmpleadosAdmin"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ---- Configuración ---- -->
+                <div data-panel="config" class="panel oculto">
+                    <div class="card">
+                        <h3>Artículos</h3>
+                        <p class="subtitulo">Los artículos desactivados dejan de aparecer en los formularios, pero su historial se conserva.</p>
+                        <div class="tabla-responsive">
+                            <table>
+                                <thead><tr><th>Nombre</th><th>Estado</th><th>Acciones</th></tr></thead>
+                                <tbody id="tablaArticulos"></tbody>
+                            </table>
+                        </div>
+                        <form id="formArticulo" class="form-linea" novalidate>
+                            <div class="campo">
+                                <label for="nuevoArticulo">Nuevo artículo</label>
+                                <input type="text" id="nuevoArticulo" maxlength="40" placeholder="Ej.: Chaquetas">
+                            </div>
+                            <button type="submit" class="btn btn-primario">Agregar artículo</button>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <h3>Usuarios</h3>
+                        <p class="subtitulo">Crea una cuenta por empleado. Quedan activos al crearse; puedes desactivarlos cuando ya no trabajen.</p>
+                        <div class="tabla-responsive">
+                            <table>
+                                <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Acción</th></tr></thead>
+                                <tbody id="tablaUsuarios"></tbody>
+                            </table>
+                        </div>
+                        <form id="formUsuario" class="form-linea" novalidate>
+                            <div class="campo">
+                                <label for="uNombre">Nombre</label>
+                                <input type="text" id="uNombre" maxlength="60" placeholder="Nombre del empleado">
+                            </div>
+                            <div class="campo">
+                                <label for="uEmail">Correo</label>
+                                <input type="email" id="uEmail" autocomplete="off" placeholder="empleado@correo.com">
+                            </div>
+                            <div class="campo">
+                                <label for="uPass">Contraseña inicial</label>
+                                <input type="password" id="uPass" autocomplete="new-password" minlength="8" placeholder="Mínimo 8 caracteres">
+                            </div>
+                            <button type="submit" id="btnCrearUsuario" class="btn btn-primario">Crear empleado</button>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <h3>Historial de cambios (últimos 50)</h3>
+                        <div class="tabla-responsive">
+                            <table>
+                                <thead><tr><th>Fecha / Hora</th><th>Tabla</th><th>Acción</th><th>Usuario</th><th>Registro</th><th>Detalle</th></tr></thead>
+                                <tbody id="tablaAuditoria"></tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -166,58 +277,37 @@
             <section id="empleadoSection" class="oculto">
                 <div class="card">
                     <h3>Control de Jornada Diaria</h3>
-                    <p id="estadoJornada" class="estado-box"></p>
-
+                    <p id="estadoJornada" class="estado-box" role="status"></p>
                     <div class="botones-jornada">
-                        <button id="btnEntrada" class="btn btn-exito">Marcar Entrada</button>
-                        <button id="btnSalida" class="btn btn-peligro" disabled>Marcar Salida</button>
+                        <button id="btnEntrada" class="btn btn-exito" type="button">Marcar Entrada</button>
+                        <button id="btnSalida" class="btn btn-peligro" type="button" disabled>Marcar Salida</button>
                     </div>
                 </div>
 
                 <div id="cardReporteEmpleado" class="card">
                     <h3>Registro de Prendas antes de Salir</h3>
-                    <p class="subtitulo">Debes completar y guardar este registro para habilitar tu botón de salida. Estos datos son independientes del administrador.</p>
+                    <p class="subtitulo">Debes guardar este registro para habilitar tu botón de salida. Si no hay nada que reportar, marca "Sin novedades".</p>
 
-                    <form id="formEmpleado">
+                    <form id="formEmpleado" novalidate>
                         <div class="tabla-responsive">
                             <table>
                                 <thead>
-                                    <tr>
-                                        <th>Artículo</th>
-                                        <th>Listas</th>
-                                        <th>Defectuosas</th>
-                                        <th>Sucias</th>
-                                        <th>Faltan</th>
-                                    </tr>
+                                    <tr><th>Artículo</th><th>Listas</th><th>Defectuosas</th><th>Sucias</th><th>Faltan</th></tr>
                                 </thead>
-                                <tbody>
-                                    <tr>
-                                        <td><strong>Camisolas</strong></td>
-                                        <td><input type="number" min="0" value="0" id="emp-camisolas-listas" required></td>
-                                        <td><input type="number" min="0" value="0" id="emp-camisolas-defectuosas" required></td>
-                                        <td><input type="number" min="0" value="0" id="emp-camisolas-sucias" required></td>
-                                        <td><input type="number" min="0" value="0" id="emp-camisolas-faltan" required></td>
-                                    </tr>
-                                    <tr>
-                                        <td><strong>Pantalones</strong></td>
-                                        <td><input type="number" min="0" value="0" id="emp-pantalones-listas" required></td>
-                                        <td><input type="number" min="0" value="0" id="emp-pantalones-defectuosas" required></td>
-                                        <td><input type="number" min="0" value="0" id="emp-pantalones-sucias" required></td>
-                                        <td><input type="number" min="0" value="0" id="emp-pantalones-faltan" required></td>
-                                    </tr>
-                                    <tr>
-                                        <td><strong>Camisas</strong></td>
-                                        <td><input type="number" min="0" value="0" id="emp-camisas-listas" required></td>
-                                        <td><input type="number" min="0" value="0" id="emp-camisas-defectuosas" required></td>
-                                        <td><input type="number" min="0" value="0" id="emp-camisas-sucias" required></td>
-                                        <td><input type="number" min="0" value="0" id="emp-camisas-faltan" required></td>
-                                    </tr>
-                                </tbody>
+                                <tbody id="empFilas"></tbody>
                             </table>
+                        </div>
+                        <label class="check">
+                            <input type="checkbox" id="chkSinNovedades">
+                            <span>Sin novedades (todo en cero)</span>
+                        </label>
+                        <div class="campo campo-obs">
+                            <label for="empObs">Observaciones (opcional)</label>
+                            <textarea id="empObs" rows="2" maxlength="500" placeholder="Ej.: 2 pantalones con el cierre roto"></textarea>
                         </div>
                         <div class="acciones-form">
                             <button type="submit" id="btnGuardarReporteEmp" class="btn btn-primario">Guardar mi reporte del día</button>
-                            <span id="msgEmpleado" class="mensaje-exito"></span>
+                            <span id="msgEmpleado" class="mensaje-exito" role="status"></span>
                         </div>
                     </form>
                 </div>
@@ -227,14 +317,7 @@
                     <div class="tabla-responsive">
                         <table>
                             <thead>
-                                <tr>
-                                    <th>Fecha / Hora</th>
-                                    <th>Artículo</th>
-                                    <th>Listas</th>
-                                    <th>Defectuosas</th>
-                                    <th>Sucias</th>
-                                    <th>Faltan</th>
-                                </tr>
+                                <tr><th>Fecha / Hora</th><th>Artículo</th><th>Listas</th><th>Defectuosas</th><th>Sucias</th><th>Faltan</th><th>Observaciones</th></tr>
                             </thead>
                             <tbody id="tablaMiHistorialEmp"></tbody>
                         </table>
@@ -245,7 +328,82 @@
         </main>
     </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Mensajes emergentes (reemplazan a alert) -->
+    <div id="toasts" class="toasts" aria-live="polite"></div>
+
+    <!-- Diálogo para pedir el motivo de una anulación -->
+    <dialog id="dlgMotivo">
+        <form id="formMotivo" method="dialog">
+            <h3 id="motivoTitulo">Anular registro</h3>
+            <p class="subtitulo">El registro no se borra: queda marcado como anulado con tu nombre y el motivo.</p>
+            <div class="campo">
+                <label for="motivoTexto">Motivo</label>
+                <textarea id="motivoTexto" rows="3" maxlength="300" required></textarea>
+            </div>
+            <div class="acciones-form">
+                <button type="submit" class="btn btn-peligro" value="ok">Anular</button>
+                <button type="button" class="btn btn-claro" id="btnMotivoCancelar">Cancelar</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- Diálogo para regularizar/cerrar turno de asistencia -->
+    <dialog id="dlgCerrarTurno">
+        <form id="formCerrarTurno" method="dialog">
+            <h3>Cerrar turno manualmente</h3>
+            <p id="cerrarTurnoInfo" class="subtitulo"></p>
+            <div class="campo">
+                <label for="horaCierre">Hora de salida</label>
+                <input type="time" id="horaCierre" step="1" required>
+            </div>
+            <div class="acciones-form">
+                <button type="submit" id="btnConfirmarCierre" class="btn btn-primario">Guardar salida</button>
+                <button type="button" class="btn btn-claro" id="btnCerrarTurnoCancelar">Cancelar</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- Diálogo para cambiar contraseña propia -->
+    <dialog id="dlgPassword">
+        <form id="formPassword" method="dialog" novalidate>
+            <h3>Cambiar mi contraseña</h3>
+            <p class="subtitulo">Elige una contraseña nueva de al menos 8 caracteres.</p>
+            <div class="campo">
+                <label for="passNueva">Nueva contraseña</label>
+                <input type="password" id="passNueva" autocomplete="new-password" minlength="8" placeholder="Mínimo 8 caracteres" required>
+            </div>
+            <div class="campo">
+                <label for="passConfirmar">Repetir nueva contraseña</label>
+                <input type="password" id="passConfirmar" autocomplete="new-password" minlength="8" placeholder="Repite tu contraseña" required>
+            </div>
+            <div class="acciones-form">
+                <button type="submit" id="btnGuardarPass" class="btn btn-primario">Actualizar contraseña</button>
+                <button type="button" class="btn btn-claro" id="btnPassCancelar">Cancelar</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- Diálogo para ver detalle de auditoría -->
+    <dialog id="dlgAuditoria" class="dialog-ancho">
+        <h3 id="audTitulo">Detalle del cambio</h3>
+        <p id="audMeta" class="subtitulo"></p>
+        <div id="audResumen" class="aud-resumen"></div>
+        <div class="aud-grid">
+            <div class="aud-col">
+                <strong>Antes</strong>
+                <pre id="audAntes" class="aud-pre"></pre>
+            </div>
+            <div class="aud-col">
+                <strong>Después</strong>
+                <pre id="audDespues" class="aud-pre"></pre>
+            </div>
+        </div>
+        <div class="acciones-form">
+            <button type="button" class="btn btn-claro" id="btnAudCerrar">Cerrar</button>
+        </div>
+    </dialog>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="script.js"></script>
 </body>
 </html>
